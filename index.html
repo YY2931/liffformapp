@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <title>ポイントカード</title>
+</head>
+<body>
+  <h1>ポイントカード</h1>
+  <p id="me">ログイン確認中…</p>
+
+  <button id="get">残高を確認</button>
+  <button id="add1">+1 pt</button>
+  <div id="result" style="margin-top:8px;"></div>
+
+  <script>
+    const LIFF_ID = "2007921486-Jmn2jG47";
+    const API_URL = "https://script.google.com/macros/s/AKfycbx0cl80oj5AOSi-_PZl_BlX3mVJSh6LCuwEV7QczMZ__36i3u2AzbAaCb3thrBCJV-kig/exec"; // ← GASの/exec
+
+    (async () => {
+      await liff.init({ liffId: LIFF_ID }); // 必須
+      if (!liff.isLoggedIn()) liff.login();
+
+      // 表示名は任意（'profile' スコープ必要）
+      try {
+        const prof = await liff.getProfile(); // optional
+        document.getElementById('me').textContent = `こんにちは、${prof.displayName} さん`;
+      } catch {
+        document.getElementById('me').textContent = 'ログイン済み';
+      }
+
+      const callApi = async (payload) => {
+        // ★CORS対策：text/plain＋カスタムヘッダ無し → プリフライト回避
+        // GAS側は JSON.parse(e.postData.contents) で受ける
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain' },
+          body: JSON.stringify(payload),
+        });
+        return res.json();
+      };
+
+      document.getElementById('get').onclick = async () => {
+        const idToken = liff.getIDToken(); // 'openid' スコープが必要
+        const json = await callApi({ idToken, action: 'get' });
+        document.getElementById('result').textContent =
+          json.ok ? `現在のポイント：${json.points} pt` : `エラー：${json.error}`;
+      };
+
+      document.getElementById('add1').onclick = async () => {
+        const idToken = liff.getIDToken();
+        const json = await callApi({ idToken, action: 'add', delta: 1 });
+        document.getElementById('result').textContent =
+          json.ok ? `加算しました。現在：${json.points} pt` : `エラー：${json.error}`;
+      };
+    })();
+  </script>
+</body>
+</html>
